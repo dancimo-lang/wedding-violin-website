@@ -178,7 +178,7 @@ export default function Hero({
               {actions}
             </div>
 
-            <div className="relative min-h-[52vh] lg:min-h-0">
+            <div className="relative min-h-[max(52vh,24rem)] lg:min-h-0">
               {rightSideImage && (
                 <Image
                   src={rightSideImage}

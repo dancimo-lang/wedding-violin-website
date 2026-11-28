@@ -38,6 +38,7 @@ export default function RecordingPage() {
         leftSideImage={undefined}
         rightSideImage="/images/newrecording-hero.jpg"
         rightSideImageAlt="Daniel seated in a studio playing violin into a microphone"
+        imageClassName="object-[center_22%]"
         size="full"
       />
 

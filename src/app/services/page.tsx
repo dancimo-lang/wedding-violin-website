@@ -29,7 +29,7 @@ export default function ServicesPage() {
         title=""
         posterSrc="/images/serveces-heroedited.jpg"
         posterAlt="Daniel playing violin on a dirt path under a canopy of trees"
-        backgroundPosition="center top 20%"
+        imageClassName="object-[60%_10%] lg:object-[center_10%]"
         size="medium"
       />
 

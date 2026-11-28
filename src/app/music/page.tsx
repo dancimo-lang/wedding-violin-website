@@ -37,6 +37,7 @@ export default function MusicPage() {
         leftSideImage={undefined}
         rightSideImage="/images/music-hero.jpg"
         rightSideImageAlt="Close-up of a hand on a violin fingerboard in warm light"
+        imageClassName="object-top"
         size="full"
       />
 

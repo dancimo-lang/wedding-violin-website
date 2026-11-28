@@ -35,6 +35,8 @@ export default function Home() {
         leftSideImage={undefined}
         rightSideImage="/images/violinwalking.jpg"
         rightSideImageAlt="Daniel walking on a tree-lined path in a dark suit, carrying a violin and bow"
+        // His hair starts just below the top of the photo, so only the bottom may be trimmed.
+        imageClassName="object-top"
         size="full"
       />
 

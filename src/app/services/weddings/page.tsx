@@ -76,7 +76,7 @@ export default function WeddingsPage() {
         tertiaryCtaOnClick={scrollToSampler}
         posterSrc="/images/weddings-hero-violin.jpg"
         posterAlt="Daniel seated on a sunlit winery patio playing violin, with vineyard rows and a white wall behind him"
-        imageClassName="max-md:object-[48%_center] md:object-center"
+        imageClassName="max-md:object-[48%_15%] md:object-[center_15%]"
         overlayClassName="max-md:bg-black/60 md:bg-[linear-gradient(90deg,rgba(0,0,0,0.78)_0%,rgba(0,0,0,0.62)_42%,rgba(0,0,0,0.28)_70%,rgba(0,0,0,0.12)_100%)]"
         contentAlign="left"
         frameClassName="min-h-[72vh] md:min-h-[min(56.25vw,calc(100svh-var(--header-height)))]"
