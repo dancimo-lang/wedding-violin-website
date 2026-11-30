@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const formData = await request.formData();
-    const title = String(formData.get('title') ?? '');
+    const title = String(formData.get('title') ?? '').trim();
     const type = String(formData.get('type') ?? '');
     const key = String(formData.get('key') ?? '');
     const composer = String(formData.get('composer') ?? '');
@@ -34,15 +34,14 @@ export async function POST(request: NextRequest) {
     const score = readUpload(formData.get('score'));
     const practiceTips = cleanPracticeTips(String(formData.get('practiceTips') ?? ''));
 
-    if (!title || !type || !key || !composer || !difficulty || !description || !pdf) {
-      return NextResponse.json(
-        { message: 'Missing required fields', missing: { title, type, key, composer, difficulty, description, pdf: !!pdf } },
-        { status: 400 },
-      );
+    if (!title) {
+      return NextResponse.json({ message: 'Enter a title.' }, { status: 400 });
     }
 
-    const pdfError = validateSheetMusicFile(pdf);
-    if (pdfError) return NextResponse.json({ message: pdfError }, { status: 400 });
+    if (pdf) {
+      const pdfError = validateSheetMusicFile(pdf);
+      if (pdfError) return NextResponse.json({ message: pdfError }, { status: 400 });
+    }
     if (score) {
       const scoreError = validateScoreFile(score);
       if (scoreError) return NextResponse.json({ message: scoreError }, { status: 400 });
@@ -64,10 +63,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'A tune with this title already exists', existingTune }, { status: 409 });
     }
 
-    const pdfBlob = await put(`${id}.pdf`, pdf, {
-      access: 'public',
-      allowOverwrite: true,
-    });
+    let sheetMusicPath = '';
+    if (pdf) {
+      const pdfBlob = await put(`${id}.pdf`, pdf, {
+        access: 'public',
+        allowOverwrite: true,
+      });
+      sheetMusicPath = pdfBlob.url;
+    }
     let museScorePath = '';
     if (score) {
       const extension = fileExtension(score.name);
@@ -92,7 +95,7 @@ export async function POST(request: NextRequest) {
       difficulty,
       description,
       youtubeId: youtubeId || '',
-      sheetMusicPath: pdfBlob.url,
+      sheetMusicPath,
       tags: tagsArray,
       ...(practiceTips ? { practiceTips } : {}),
       ...(museScorePath ? { museScorePath } : {}),

@@ -53,8 +53,8 @@ export default function LibraryView({ tip }: { tip: 'thanks' | 'canceled' | null
     });
   }, [searchQuery, selectedType, selectedDifficulty, tunes]);
 
-  const types = ['All', ...Array.from(new Set(tunes.map((tune) => tune.type)))];
-  const difficulties = ['All', ...Array.from(new Set(tunes.map((tune) => tune.difficulty)))];
+  const types = ['All', ...Array.from(new Set(tunes.map((tune) => tune.type).filter(Boolean)))];
+  const difficulties = ['All', ...Array.from(new Set(tunes.map((tune) => tune.difficulty).filter(Boolean)))];
 
   if (isLoading) {
     return (
@@ -172,15 +172,19 @@ export default function LibraryView({ tip }: { tip: 'thanks' | 'canceled' | null
                         <div className="min-w-0 flex-1">
                           <div className="mb-2 flex flex-wrap items-center gap-2">
                             <h3 className="text-xl font-semibold text-ink">{tune.title}</h3>
-                            <span className="rounded-full border border-gold/40 bg-cream px-3 py-1 text-xs font-medium text-gold-deep">
-                              {tune.type}
-                            </span>
-                            <span className="rounded-full bg-charcoal px-3 py-1 text-xs font-medium text-cream-bright">
-                              {tune.difficulty}
-                            </span>
+                            {tune.type ? (
+                              <span className="rounded-full border border-gold/40 bg-cream px-3 py-1 text-xs font-medium text-gold-deep">
+                                {tune.type}
+                              </span>
+                            ) : null}
+                            {tune.difficulty ? (
+                              <span className="rounded-full bg-charcoal px-3 py-1 text-xs font-medium text-cream-bright">
+                                {tune.difficulty}
+                              </span>
+                            ) : null}
                           </div>
-                          <p className="mb-2 text-sm text-ink-body">{tune.composer}</p>
-                          <p className="line-clamp-2 text-sm text-ink-soft">{tune.description}</p>
+                          {tune.composer ? <p className="mb-2 text-sm text-ink-body">{tune.composer}</p> : null}
+                          {tune.description ? <p className="line-clamp-2 text-sm text-ink-soft">{tune.description}</p> : null}
                           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
                             <span className="text-xs text-ink-soft">{tune.key}</span>
                             <div className="flex flex-wrap gap-2">
