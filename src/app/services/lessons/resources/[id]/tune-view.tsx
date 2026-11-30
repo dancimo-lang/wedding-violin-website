@@ -90,9 +90,18 @@ export default function TuneView({ id, tip }: { id: string; tip: 'thanks' | 'can
   const hasScore = isPublishableCopy(tune.museScorePath);
   const hasMusicXml = hasScore && isMusicXmlExtension(downloadExtension(tune.museScorePath || ''));
   const showPlayAlong = hasMusicXml && !playerFailed;
-  const showSheet = hasSheetMusic || showPlayAlong;
+  const showSheet = hasSheetMusic || hasScore;
+  const showSheetBody = hasSheetMusic || hasMusicXml;
+  const details = [
+    ['Composer', tune.composer],
+    ['Key', tune.key],
+    ['Type', tune.type],
+    ['Difficulty', tune.difficulty],
+  ].filter(([, value]) => isPublishableCopy(value));
   const showPracticeTips = isPublishableCopy(tune.practiceTips);
   const sideBySide = hasVideo && showSheet;
+  const showDetails =
+    isPublishableCopy(tune.description) || details.length > 0 || tags.length > 0 || showPracticeTips;
 
   return (
     <>
@@ -118,28 +127,21 @@ export default function TuneView({ id, tip }: { id: string; tip: 'thanks' | 'can
                 </p>
               ) : null}
 
+              {showDetails ? (
               <article className="rounded-xl border border-cream-line bg-cream-card p-5 sm:p-6">
                 {isPublishableCopy(tune.description) ? (
                   <p className="text-base leading-relaxed text-ink-body sm:text-lg">{tune.description}</p>
                 ) : null}
-                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
-                  <div>
-                    <dt className="text-ink-soft">Composer</dt>
-                    <dd className="font-medium text-ink">{tune.composer}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-ink-soft">Key</dt>
-                    <dd className="font-medium text-ink">{tune.key}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-ink-soft">Type</dt>
-                    <dd className="font-medium text-ink">{tune.type}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-ink-soft">Difficulty</dt>
-                    <dd className="font-medium text-ink">{tune.difficulty}</dd>
-                  </div>
-                </dl>
+                {details.length > 0 ? (
+                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+                    {details.map(([label, value]) => (
+                      <div key={label}>
+                        <dt className="text-ink-soft">{label}</dt>
+                        <dd className="font-medium text-ink">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
                 {tags.length > 0 ? (
                   <ul className="mt-4 flex flex-wrap gap-2">
                     {tags.map((tag) => (
@@ -159,6 +161,7 @@ export default function TuneView({ id, tip }: { id: string; tip: 'thanks' | 'can
                   </div>
                 ) : null}
               </article>
+              ) : null}
 
               <SupportLessonsLink prompt={prompt} />
             </div>
@@ -214,7 +217,7 @@ export default function TuneView({ id, tip }: { id: string; tip: 'thanks' | 'can
                               <Download className="h-4 w-4" aria-hidden />
                               Download PDF
                             </button>
-                          ) : (
+                          ) : hasSheetMusic ? (
                             <button
                               type="button"
                               className={`${goldButtonClass} w-full sm:w-auto`}
@@ -228,7 +231,7 @@ export default function TuneView({ id, tip }: { id: string; tip: 'thanks' | 'can
                               <Download className="h-4 w-4" aria-hidden />
                               Download sheet music
                             </button>
-                          )}
+                          ) : null}
                           {hasScore ? (
                             <button
                               type="button"
@@ -256,6 +259,7 @@ export default function TuneView({ id, tip }: { id: string; tip: 'thanks' | 'can
                           ) : null}
                         </div>
                       </div>
+                      {showSheetBody ? (
                       <div className="p-3 sm:p-4">
                         {showPlayAlong && sheetIsPdf ? (
                           <div role="tablist" aria-label="Sheet music view" className="mb-4 flex flex-wrap gap-2">
@@ -296,6 +300,7 @@ export default function TuneView({ id, tip }: { id: string; tip: 'thanks' | 'can
                           <p className="py-8 text-center text-ink-body">The interactive score could not be shown.</p>
                         )}
                       </div>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}

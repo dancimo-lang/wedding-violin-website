@@ -17,7 +17,7 @@ const emptyForm = {
   type: '',
   key: '',
   composer: '',
-  difficulty: 'Beginner',
+  difficulty: '',
   description: '',
   youtubeId: '',
   tags: '',
@@ -63,14 +63,12 @@ export default function AddTunePage() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setMessage({ type: '', text: '' });
-    if (!pdfFile) {
-      setMessage({ type: 'error', text: 'Sheet music must be a PDF.' });
-      return;
-    }
-    const pdfError = validateSheetMusicFile(pdfFile);
-    if (pdfError) {
-      setMessage({ type: 'error', text: pdfError });
-      return;
+    if (pdfFile) {
+      const pdfError = validateSheetMusicFile(pdfFile);
+      if (pdfError) {
+        setMessage({ type: 'error', text: pdfError });
+        return;
+      }
     }
     if (scoreFile) {
       const scoreError = validateScoreFile(scoreFile);
@@ -97,7 +95,7 @@ export default function AddTunePage() {
       formDataToSend.append('youtubeId', formData.youtubeId);
       formDataToSend.append('tags', formData.tags);
       formDataToSend.append('practiceTips', formData.practiceTips);
-      formDataToSend.append('pdf', pdfFile);
+      if (pdfFile) formDataToSend.append('pdf', pdfFile);
       if (scoreFile) formDataToSend.append('score', scoreFile);
 
       const response = await fetch('/api/admin/tunes', {
@@ -211,7 +209,7 @@ export default function AddTunePage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="type" className="mb-2 block text-sm font-medium text-gray-700">
-                    Type *
+                    Type
                   </label>
                   <input
                     type="text"
@@ -221,12 +219,11 @@ export default function AddTunePage() {
                     onChange={handleInputChange}
                     placeholder="e.g., Waltz, Jig, Scale"
                     className="w-full rounded-lg border border-gray-300 px-4 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-amber-500"
-                    required
                   />
                 </div>
                 <div>
                   <label htmlFor="key" className="mb-2 block text-sm font-medium text-gray-700">
-                    Key *
+                    Key
                   </label>
                   <input
                     type="text"
@@ -236,7 +233,6 @@ export default function AddTunePage() {
                     onChange={handleInputChange}
                     placeholder="e.g., G Major, D Minor"
                     className="w-full rounded-lg border border-gray-300 px-4 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-amber-500"
-                    required
                   />
                 </div>
               </div>
@@ -244,7 +240,7 @@ export default function AddTunePage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="composer" className="mb-2 block text-sm font-medium text-gray-700">
-                    Composer *
+                    Composer
                   </label>
                   <input
                     type="text"
@@ -254,12 +250,11 @@ export default function AddTunePage() {
                     onChange={handleInputChange}
                     placeholder="e.g., Traditional, Jay Ungar"
                     className="w-full rounded-lg border border-gray-300 px-4 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-amber-500"
-                    required
                   />
                 </div>
                 <div>
                   <label htmlFor="difficulty" className="mb-2 block text-sm font-medium text-gray-700">
-                    Difficulty *
+                    Difficulty
                   </label>
                   <select
                     id="difficulty"
@@ -268,6 +263,7 @@ export default function AddTunePage() {
                     onChange={handleInputChange}
                     className="w-full rounded-lg border border-gray-300 px-4 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-amber-500"
                   >
+                    <option value="">Not set</option>
                     <option value="Beginner">Beginner</option>
                     <option value="Intermediate">Intermediate</option>
                     <option value="Advanced">Advanced</option>
@@ -277,7 +273,7 @@ export default function AddTunePage() {
 
               <div>
                 <label htmlFor="description" className="mb-2 block text-sm font-medium text-gray-700">
-                  Description *
+                  Description
                 </label>
                 <textarea
                   id="description"
@@ -286,7 +282,6 @@ export default function AddTunePage() {
                   onChange={handleInputChange}
                   rows={3}
                   className="w-full rounded-lg border border-gray-300 px-4 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-amber-500"
-                  required
                 />
               </div>
 
@@ -337,7 +332,7 @@ export default function AddTunePage() {
 
               <div>
                 <label htmlFor="pdf" className="mb-2 block text-sm font-medium text-gray-700">
-                  Sheet Music PDF *
+                  Sheet Music PDF
                 </label>
                 <div className="rounded-lg border-2 border-dashed border-gray-300 p-6 text-center transition-colors hover:border-amber-500">
                   <input
@@ -347,7 +342,6 @@ export default function AddTunePage() {
                     accept=".pdf,application/pdf"
                     onChange={(event) => setPdfFile(event.target.files?.[0] ?? null)}
                     className="hidden"
-                    required
                   />
                   <label htmlFor="pdf" className="cursor-pointer">
                     <Upload className="mx-auto mb-2 h-12 w-12 text-gray-400" aria-hidden />

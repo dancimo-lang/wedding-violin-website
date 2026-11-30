@@ -35,7 +35,10 @@ function article(word: string) {
 /** Build a ~150–160 character description from fields already shown on the tune page. */
 export function tuneDescription(tune: Tune): string {
   const difficulty = tune.difficulty.toLowerCase();
-  const lead = `${tune.title} is ${article(difficulty)} ${difficulty} ${tune.type.toLowerCase()} in ${tune.key} by ${tune.composer}`;
+  const kind = [difficulty, tune.type.toLowerCase() || 'tune'].filter(Boolean).join(' ');
+  const inKey = tune.key ? ` in ${tune.key}` : '';
+  const byComposer = tune.composer ? ` by ${tune.composer}` : '';
+  const lead = `${tune.title} is ${article(kind)} ${kind}${inKey}${byComposer}`;
   const body = tune.description.replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
   const prefix = `${lead}. `;
   const room = 160 - prefix.length - 1;
@@ -50,12 +53,14 @@ export function tuneDescription(tune: Tune): string {
 
   let text = snippet ? `${prefix}${snippet}.` : `${lead}.`;
   const suffixes = [
-    tune.youtubeId
-      ? ' Sheet music and a video tutorial are included.'
-      : ' Sheet music is included.',
+    ...(tune.sheetMusicPath
+      ? [tune.youtubeId ? ' Sheet music and a video tutorial are included.' : ' Sheet music is included.']
+      : tune.youtubeId
+        ? [' A video tutorial is included.']
+        : []),
     ' In the tune library.',
     ' For violin lessons.',
-    ' Sheet music.',
+    ...(tune.sheetMusicPath ? [' Sheet music.'] : []),
   ];
 
   for (let guard = 0; text.length < 150 && guard < 4; guard += 1) {
