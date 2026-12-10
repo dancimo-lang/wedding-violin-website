@@ -6,6 +6,8 @@ export type YoutubeEmbed = {
   videoId: string;
   start: number;
   list: string;
+  /** Link to the same video on youtube.com, for viewers whose embed won't play. */
+  watchUrl: string;
 };
 
 /**
@@ -24,11 +26,19 @@ export function youtubeEmbed(value: string | null | undefined): YoutubeEmbed | n
   if (parsed.start > 0) params.set('start', String(parsed.start));
   if (parsed.list) params.set('list', parsed.list);
   const path = parsed.videoId || 'videoseries';
+  const watch = new URLSearchParams();
+  if (parsed.videoId) watch.set('v', parsed.videoId);
+  if (parsed.list) watch.set('list', parsed.list);
+  if (parsed.start > 0) watch.set('t', `${parsed.start}s`);
+  const watchUrl = parsed.videoId
+    ? `https://www.youtube.com/watch?${watch.toString()}`
+    : `https://www.youtube.com/playlist?list=${parsed.list}`;
   return {
     src: `https://www.youtube.com/embed/${path}?${params.toString()}`,
     videoId: parsed.videoId,
     start: parsed.start,
     list: parsed.list,
+    watchUrl,
   };
 }
 

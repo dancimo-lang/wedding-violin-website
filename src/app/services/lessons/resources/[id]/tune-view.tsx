@@ -6,7 +6,7 @@ import Link from 'next/link';
 import CTASection from '@/components/CTASection';
 import { downloadName, ResourceTipDialog, SupportLessonsLink, useResourceTipPrompt } from '@/components/ResourceTipPrompt';
 import { goldButtonClass, outlineButtonClass, quietLinkClass } from '@/components/public-button';
-import { ArrowLeft, Download, FileText } from 'lucide-react';
+import { ArrowLeft, Download, ExternalLink, FileText } from 'lucide-react';
 import { isPublishableCopy } from '@/lib/publicContent';
 import { TIP_CANCELED, TIP_THANKS } from '@/lib/payments/resource-tip';
 import { downloadExtension, isMusicXmlExtension } from '@/lib/tune-files';
@@ -190,6 +190,21 @@ export default function TuneView({ id, tip }: { id: string; tip: 'thanks' | 'can
                           allowFullScreen
                         />
                       </div>
+                      {video?.watchUrl ? (
+                        <div className="flex flex-col gap-1 border-t border-cream-line px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                          <span className="text-ink-body">Video not playing here?</span>
+                          <a
+                            href={video.watchUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 font-semibold text-gold-deep underline-offset-4 hover:underline"
+                          >
+                            Watch on YouTube
+                            <ExternalLink className="h-4 w-4" aria-hidden />
+                            <span className="sr-only">(opens in a new tab)</span>
+                          </a>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}
