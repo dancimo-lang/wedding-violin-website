@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { playbackBpm, scaledStepMs, stepAfter } from './playback';
+import { playbackBpm, sampleNameFromFrequency, scaledStepMs, scrollDeltaToShow, stepAfter } from './playback';
 
 test('tempo stays between 40% and 120% of the written tempo', () => {
   assert.equal(playbackBpm(120, 100), 120);
@@ -30,4 +30,20 @@ test('the sample MusicXML is a fixture and is not part of the tune library', () 
   const tunes = fs.readFileSync(new URL('../../data/tunes.json', import.meta.url), 'utf8');
   assert.equal(tunes.includes('sample.musicxml'), false);
   assert.equal(fs.existsSync(new URL('../../../public/fixtures/sheet-music/sample.musicxml', import.meta.url)), false);
+});
+
+test('sample names use concert pitch with middle C as C4', () => {
+  assert.equal(sampleNameFromFrequency(440), 'A4');
+  assert.equal(sampleNameFromFrequency(261.63), 'C4');
+  assert.equal(sampleNameFromFrequency(196), 'G3');
+  assert.equal(sampleNameFromFrequency(659.26), 'E5');
+  assert.equal(sampleNameFromFrequency(554.37), 'Db5');
+  assert.equal(sampleNameFromFrequency(0), null);
+  assert.equal(sampleNameFromFrequency(Number.NaN), null);
+});
+
+test('the score box only scrolls when the cursor leaves it', () => {
+  assert.equal(scrollDeltaToShow(0, 300, 100, 50), 0);
+  assert.equal(scrollDeltaToShow(0, 300, 400, 50), 300);
+  assert.equal(scrollDeltaToShow(100, 300, 20, 50), -180);
 });

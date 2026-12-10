@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { put } from '@vercel/blob';
+import { del, put } from '@vercel/blob';
 import { requireAdminApi } from '@/lib/require-admin-api';
 import {
   cleanPracticeTips,
@@ -7,6 +7,7 @@ import {
   isTuneId,
   practiceTipsError,
   validateScoreFile,
+  validateSheetMusicFile,
 } from '@/lib/tune-files';
 import { loadTunesDocument, saveTunesDocument } from '@/lib/tunes-store';
 import { youtubeEmbed } from '@/lib/youtube';
@@ -14,6 +15,26 @@ import { youtubeEmbed } from '@/lib/youtube';
 function readUpload(value: FormDataEntryValue | null): File | null {
   if (!(value instanceof File) || value.size <= 0) return null;
   return value;
+}
+
+/** Old uploads are only deleted when they live in this site's Blob store. */
+function isBlobUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    return new URL(value).hostname.endsWith('.blob.vercel-storage.com');
+  } catch {
+    return false;
+  }
+}
+
+async function deleteOldUploads(urls: unknown[]) {
+  const blobUrls = urls.filter(isBlobUrl);
+  if (blobUrls.length === 0) return;
+  try {
+    await del(blobUrls);
+  } catch (error) {
+    console.error('Could not delete replaced tune files:', error instanceof Error ? error.message : String(error));
+  }
 }
 
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -67,6 +88,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       const scoreError = validateScoreFile(score);
       if (scoreError) return NextResponse.json({ message: scoreError }, { status: 400 });
     }
+    const pdf = readUpload(formData.get('pdf'));
+    if (pdf) {
+      const pdfError = validateSheetMusicFile(pdf);
+      if (pdfError) return NextResponse.json({ message: pdfError }, { status: 400 });
+    }
+    const removeScore = !score && formData.get('removeScore') === '1';
+    const removePdf = !pdf && formData.get('removePdf') === '1';
 
     const tunesData = await loadTunesDocument();
     const index = tunesData.tunes.findIndex((tune) => tune.id === id);
@@ -74,23 +102,43 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return NextResponse.json({ message: 'That tune could not be found.' }, { status: 404 });
     }
 
-    const next: Record<string, unknown> = { ...tunesData.tunes[index], id };
+    const previous = tunesData.tunes[index];
+    const next: Record<string, unknown> = { ...previous, id };
+    const replaced: unknown[] = [];
     if (practiceTips) next.practiceTips = practiceTips;
     else delete next.practiceTips;
     if (hasYoutube) next.youtubeId = youtubeId;
 
+    // A random suffix gives each upload a new URL, so browsers and the CDN never show the old file.
     if (score) {
       const extension = fileExtension(score.name);
       const blob = await put(`${id}${extension}`, score, {
         access: 'public',
-        allowOverwrite: true,
+        addRandomSuffix: true,
       });
       next.museScorePath = blob.url;
+      replaced.push(previous.museScorePath);
+    } else if (removeScore) {
+      delete next.museScorePath;
+      replaced.push(previous.museScorePath);
+    }
+
+    if (pdf) {
+      const blob = await put(`${id}.pdf`, pdf, {
+        access: 'public',
+        addRandomSuffix: true,
+      });
+      next.sheetMusicPath = blob.url;
+      replaced.push(previous.sheetMusicPath);
+    } else if (removePdf) {
+      next.sheetMusicPath = '';
+      replaced.push(previous.sheetMusicPath);
     }
 
     const tunes = [...tunesData.tunes];
     tunes[index] = next as (typeof tunes)[number];
     await saveTunesDocument({ ...tunesData, tunes });
+    await deleteOldUploads(replaced.filter((url) => url !== next.museScorePath && url !== next.sheetMusicPath));
     return NextResponse.json({ message: 'Tune updated successfully', tune: next }, { status: 200 });
   } catch (error) {
     console.error('Error updating tune:', error);

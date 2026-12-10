@@ -7,7 +7,9 @@ import {
   TEMPO_PERCENT_MAX,
   TEMPO_PERCENT_MIN,
   playbackBpm,
+  sampleNameFromFrequency,
   scaledStepMs,
+  scrollDeltaToShow,
   stepAfter,
   type LoopRange,
 } from '@/lib/sheet-player/playback';
@@ -142,8 +144,10 @@ export default function InteractiveSheetPlayer({ scoreUrl, title, onUnavailable 
           drawPartNames: false,
           drawPartAbbreviations: false,
           drawMeasureNumbers: true,
-          followCursor: true,
-          cursorsOptions: [{ type: CursorType.Standard, color: '#c9a961', alpha: 0.85, follow: true }],
+          // Following scrolled the whole page on every note, which hid the Pause button.
+          // The score box below scrolls on its own instead.
+          followCursor: false,
+          cursorsOptions: [{ type: CursorType.Standard, color: '#c9a961', alpha: 0.85, follow: false }],
         });
         await osmd.load(content);
         if (cancelled) {
@@ -160,9 +164,11 @@ export default function InteractiveSheetPlayer({ scoreUrl, title, onUnavailable 
           const measure = cursor.Iterator.CurrentMeasureIndex + 1;
           const notes = cursor.NotesUnderCursor().flatMap((note) => {
             if (note.isRest() || !note.Pitch) return [];
-            const name = note.Pitch.ToStringShort();
+            // OSMD counts middle C as octave 1, so its short names sound three octaves low.
+            // Name the sample from the frequency instead, which OSMD keeps at concert pitch.
             const frequency = note.Pitch.Frequency;
-            if (!name || !Number.isFinite(frequency)) return [];
+            const name = sampleNameFromFrequency(frequency);
+            if (!name) return [];
             return [{ name, frequency }];
           });
           cursor.next();
@@ -250,9 +256,15 @@ export default function InteractiveSheetPlayer({ scoreUrl, title, onUnavailable 
     try {
       osmd.cursor.show();
       const marker = osmd.cursor.cursorElement;
-      if (marker) {
-        marker.style.zIndex = '40';
-        marker.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const host = hostRef.current;
+      if (marker) marker.style.zIndex = '40';
+      if (marker && host) {
+        // Scroll only inside the score box, never the page, so the controls stay where the student left them.
+        const box = host.getBoundingClientRect();
+        const spot = marker.getBoundingClientRect();
+        const down = scrollDeltaToShow(box.top, box.height, spot.top, spot.height);
+        const across = scrollDeltaToShow(box.left, box.width, spot.left, spot.width);
+        if (down || across) host.scrollBy({ top: down, left: across, behavior: 'smooth' });
       }
     } catch {
       // Keep playing if the highlight cannot be drawn.
@@ -453,7 +465,11 @@ export default function InteractiveSheetPlayer({ scoreUrl, title, onUnavailable 
         </div>
         {message ? <p className="text-sm text-ink-body">{message}</p> : null}
       </div>
-      <div ref={hostRef} className="min-h-40 w-full overflow-x-auto bg-white" aria-label={`${title} interactive score`} />
+      <div
+        ref={hostRef}
+        className="relative max-h-[70vh] min-h-40 w-full overflow-auto overscroll-contain bg-white"
+        aria-label={`${title} interactive score`}
+      />
       {status === 'loading' ? <p className="text-center text-ink-body">Loading score…</p> : null}
     </div>
   );

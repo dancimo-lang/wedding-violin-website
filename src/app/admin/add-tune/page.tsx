@@ -3,14 +3,28 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AdminButton } from '@/components/admin/AdminButton';
-import { ArrowLeft, Plus, Upload } from 'lucide-react';
+import { TuneFilePicker, type CurrentTuneFile } from '@/components/admin/TuneFilePicker';
+import { ArrowLeft, Plus } from 'lucide-react';
 import {
   practiceTipsError,
+  savedFileName,
+  scoreDisplayWarning,
   validateScoreFile,
   validateSheetMusicFile,
 } from '@/lib/tune-files';
 import type { Tune } from '@/lib/tune-types';
 import { youtubeEmbed } from '@/lib/youtube';
+
+const SCORE_ACCEPT = '.mxl,.musicxml,.xml,.mscz';
+const PDF_ACCEPT = '.pdf,application/pdf';
+const SHEET_HELP =
+  'Upload a MusicXML file (.mxl) to show the notes on the tune page with play-along. A PDF is optional: add one only if you want students to have a printable copy.';
+
+function currentFile(path: string | null | undefined): CurrentTuneFile | null {
+  if (!path) return null;
+  const name = savedFileName(path);
+  return name ? { name, href: path } : null;
+}
 
 const emptyForm = {
   title: '',
@@ -28,7 +42,6 @@ export default function AddTunePage() {
   const [formData, setFormData] = useState(emptyForm);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [scoreFile, setScoreFile] = useState<File | null>(null);
-  const [fileKey, setFileKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState({ type: '', text: '' });
   const [tunes, setTunes] = useState<Tune[]>([]);
@@ -36,7 +49,9 @@ export default function AddTunePage() {
   const [editTips, setEditTips] = useState('');
   const [editYoutube, setEditYoutube] = useState('');
   const [editScore, setEditScore] = useState<File | null>(null);
-  const [editFileKey, setEditFileKey] = useState(0);
+  const [editPdf, setEditPdf] = useState<File | null>(null);
+  const [removeScore, setRemoveScore] = useState(false);
+  const [removePdf, setRemovePdf] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [editMessage, setEditMessage] = useState({ type: '', text: '' });
 
@@ -109,7 +124,6 @@ export default function AddTunePage() {
         setFormData(emptyForm);
         setPdfFile(null);
         setScoreFile(null);
-        setFileKey((value) => value + 1);
       } else {
         setMessage({ type: 'error', text: responseData.message || responseData.error || 'Failed to add tune' });
       }
@@ -144,6 +158,13 @@ export default function AddTunePage() {
         return;
       }
     }
+    if (editPdf) {
+      const pdfError = validateSheetMusicFile(editPdf);
+      if (pdfError) {
+        setEditMessage({ type: 'error', text: pdfError });
+        return;
+      }
+    }
 
     setEditSaving(true);
     try {
@@ -151,6 +172,9 @@ export default function AddTunePage() {
       body.append('practiceTips', editTips);
       body.append('youtubeId', nextYoutube);
       if (editScore) body.append('score', editScore);
+      if (editPdf) body.append('pdf', editPdf);
+      if (removeScore) body.append('removeScore', '1');
+      if (removePdf) body.append('removePdf', '1');
       const response = await fetch(`/api/admin/tunes/${editId}`, { method: 'PATCH', body });
       const responseData = await response.json();
       if (!response.ok) {
@@ -159,11 +183,21 @@ export default function AddTunePage() {
       }
       setTunes((current) =>
         current.map((tune) =>
-          tune.id === editId ? { ...tune, practiceTips: editTips.trim(), youtubeId: nextYoutube, museScorePath: responseData.tune?.museScorePath || tune.museScorePath } : tune,
+          tune.id === editId
+            ? {
+                ...tune,
+                practiceTips: editTips.trim(),
+                youtubeId: nextYoutube,
+                museScorePath: responseData.tune?.museScorePath || undefined,
+                sheetMusicPath: responseData.tune?.sheetMusicPath || '',
+              }
+            : tune,
         ),
       );
       setEditScore(null);
-      setEditFileKey((value) => value + 1);
+      setEditPdf(null);
+      setRemoveScore(false);
+      setRemovePdf(false);
       setEditMessage({ type: 'success', text: 'Tune updated.' });
     } catch (error) {
       setEditMessage({ type: 'error', text: `An error occurred: ${error instanceof Error ? error.message : String(error)}` });
@@ -171,6 +205,8 @@ export default function AddTunePage() {
       setEditSaving(false);
     }
   };
+
+  const selectedTune = tunes.find((tune) => tune.id === editId);
 
   return (
     <div className="min-h-screen bg-gray-50 py-12">
@@ -330,46 +366,26 @@ export default function AddTunePage() {
                 />
               </div>
 
-              <div>
-                <label htmlFor="pdf" className="mb-2 block text-sm font-medium text-gray-700">
-                  Sheet Music PDF
-                </label>
-                <div className="rounded-lg border-2 border-dashed border-gray-300 p-6 text-center transition-colors hover:border-amber-500">
-                  <input
-                    key={`pdf-${fileKey}`}
-                    type="file"
-                    id="pdf"
-                    accept=".pdf,application/pdf"
-                    onChange={(event) => setPdfFile(event.target.files?.[0] ?? null)}
-                    className="hidden"
-                  />
-                  <label htmlFor="pdf" className="cursor-pointer">
-                    <Upload className="mx-auto mb-2 h-12 w-12 text-gray-400" aria-hidden />
-                    <p className="text-gray-600">{pdfFile ? pdfFile.name : 'Click to upload PDF'}</p>
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="score" className="mb-2 block text-sm font-medium text-gray-700">
-                  MuseScore file (.mscz, .mxl, .musicxml, or .xml)
-                </label>
-                <div className="rounded-lg border-2 border-dashed border-gray-300 p-6 text-center transition-colors hover:border-amber-500">
-                  <input
-                    key={`score-${fileKey}`}
-                    type="file"
-                    id="score"
-                    accept=".mscz,.mxl,.musicxml,.xml"
-                    onChange={(event) => setScoreFile(event.target.files?.[0] ?? null)}
-                    className="hidden"
-                  />
-                  <label htmlFor="score" className="cursor-pointer">
-                    <Upload className="mx-auto mb-2 h-12 w-12 text-gray-400" aria-hidden />
-                    <p className="text-gray-600">{scoreFile ? scoreFile.name : 'Optional. Click to upload a MuseScore file'}</p>
-                  </label>
-                </div>
-                <p className="mt-2 text-sm text-gray-600">Export from MuseScore: File &gt; Export &gt; MusicXML</p>
-              </div>
+              <fieldset className="space-y-6 rounded-lg border border-gray-200 p-4">
+                <legend className="px-1 text-sm font-semibold text-gray-900">Sheet music</legend>
+                <p className="text-sm text-gray-600">{SHEET_HELP}</p>
+                <TuneFilePicker
+                  label="Score file (MusicXML recommended)"
+                  accept={SCORE_ACCEPT}
+                  file={scoreFile}
+                  onFileChange={setScoreFile}
+                  hint="In MuseScore: File > Export > MusicXML, then choose .mxl."
+                  warning={scoreDisplayWarning(scoreFile?.name)}
+                  disabled={isSubmitting}
+                />
+                <TuneFilePicker
+                  label="Printable PDF (optional)"
+                  accept={PDF_ACCEPT}
+                  file={pdfFile}
+                  onFileChange={setPdfFile}
+                  disabled={isSubmitting}
+                />
+              </fieldset>
 
               {message.text ? (
                 <div role="status" className={`rounded-lg p-4 ${message.type === 'error' ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'}`}>
@@ -386,7 +402,7 @@ export default function AddTunePage() {
           <div className="rounded-xl bg-white p-8 shadow-lg">
             <h2 className="mb-2 text-2xl font-bold text-gray-900">Edit a tune</h2>
             <p className="mb-6 text-sm text-gray-600">
-              Update the YouTube link or practice tips, or replace the MuseScore file. Saving updates the live tune library.
+              Change the video, practice tips, or sheet music files. Saving updates the live tune library.
             </p>
             <form onSubmit={handleEdit} className="space-y-6">
               <div>
@@ -402,6 +418,10 @@ export default function AddTunePage() {
                     setEditId(nextId);
                     setEditTips(selected?.practiceTips ?? '');
                     setEditYoutube(selected?.youtubeId ?? '');
+                    setEditScore(null);
+                    setEditPdf(null);
+                    setRemoveScore(false);
+                    setRemovePdf(false);
                     setEditMessage({ type: '', text: '' });
                   }}
                   className="w-full rounded-lg border border-gray-300 px-4 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-amber-500"
@@ -443,20 +463,34 @@ export default function AddTunePage() {
                   className="w-full rounded-lg border border-gray-300 px-4 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-amber-500"
                 />
               </div>
-              <div>
-                <label htmlFor="edit-score" className="mb-2 block text-sm font-medium text-gray-700">
-                  Replace MuseScore file
-                </label>
-                <input
-                  key={`edit-score-${editFileKey}`}
-                  id="edit-score"
-                  type="file"
-                  accept=".mscz,.mxl,.musicxml,.xml"
-                  onChange={(event) => setEditScore(event.target.files?.[0] ?? null)}
-                  className="block w-full text-sm text-gray-700"
-                />
-                <p className="mt-2 text-sm text-gray-600">Export from MuseScore: File &gt; Export &gt; MusicXML</p>
-              </div>
+              {editId ? (
+                <fieldset className="space-y-6 rounded-lg border border-gray-200 p-4">
+                  <legend className="px-1 text-sm font-semibold text-gray-900">Sheet music</legend>
+                  <p className="text-sm text-gray-600">{SHEET_HELP}</p>
+                  <TuneFilePicker
+                    label="Score file (MusicXML recommended)"
+                    accept={SCORE_ACCEPT}
+                    file={editScore}
+                    onFileChange={setEditScore}
+                    hint="In MuseScore: File > Export > MusicXML, then choose .mxl."
+                    warning={scoreDisplayWarning(editScore?.name ?? (removeScore ? null : savedFileName(selectedTune?.museScorePath)))}
+                    current={currentFile(selectedTune?.museScorePath)}
+                    removeCurrent={removeScore}
+                    onRemoveCurrentChange={setRemoveScore}
+                    disabled={editSaving}
+                  />
+                  <TuneFilePicker
+                    label="Printable PDF (optional)"
+                    accept={PDF_ACCEPT}
+                    file={editPdf}
+                    onFileChange={setEditPdf}
+                    current={currentFile(selectedTune?.sheetMusicPath)}
+                    removeCurrent={removePdf}
+                    onRemoveCurrentChange={setRemovePdf}
+                    disabled={editSaving}
+                  />
+                </fieldset>
+              ) : null}
               {editMessage.text ? (
                 <div role="status" className={`rounded-lg p-4 ${editMessage.type === 'error' ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'}`}>
                   {editMessage.text}

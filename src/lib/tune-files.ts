@@ -60,3 +60,20 @@ export function practiceTipsError(value: string): string | null {
   if (value.length > PRACTICE_TIPS_MAX) return 'Practice tips must be 2000 characters or fewer.';
   return null;
 }
+
+/** Last part of a saved file's path or URL, for showing which file a tune has now. */
+export function savedFileName(value: string | null | undefined): string {
+  if (!value) return '';
+  try {
+    const pathname = /^https?:\/\//i.test(value) ? new URL(value).pathname : value.split('?')[0] ?? '';
+    return decodeURIComponent(pathname.split('/').pop() ?? '');
+  } catch {
+    return value.split('/').pop() ?? '';
+  }
+}
+
+/** Warning for a chosen score that students can download but the tune page cannot draw. */
+export function scoreDisplayWarning(name: string | null | undefined): string | null {
+  if (!name || fileExtension(name) !== '.mscz') return null;
+  return 'A .mscz file only gives students a download button. To show the notes on the page with play-along, upload a MusicXML file instead (in MuseScore: File > Export > MusicXML, then choose .mxl).';
+}

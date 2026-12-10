@@ -36,3 +36,26 @@ export function stepAfter(index: number, measures: readonly number[], loop: Loop
   if (inLoop(index)) return measures.findIndex((_, step) => inLoop(step));
   return next >= count ? -1 : next;
 }
+
+const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+/**
+ * Sample name for a pitch, from its frequency: 440 Hz is A4, middle C is C4.
+ * Flats match the violin soundfont's sample names, so every note loads.
+ */
+export function sampleNameFromFrequency(frequency: number): string | null {
+  if (!Number.isFinite(frequency) || frequency <= 0) return null;
+  const midi = Math.round(69 + 12 * Math.log2(frequency / 440));
+  if (midi < 0 || midi > 127) return null;
+  return `${FLAT_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+}
+
+/**
+ * How far to scroll a box so a marker sits a third of the way down it.
+ * Returns 0 while the marker is already fully in view.
+ */
+export function scrollDeltaToShow(boxStart: number, boxSize: number, markerStart: number, markerSize: number): number {
+  const markerEnd = markerStart + markerSize;
+  if (markerStart >= boxStart && markerEnd <= boxStart + boxSize) return 0;
+  return markerStart - boxStart - boxSize / 3;
+}
