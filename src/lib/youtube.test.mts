@@ -44,3 +44,15 @@ test('a value that is not a video or playlist is not embedded', () => {
   assert.equal(youtubeEmbed('not a video'), null);
   assert.equal(youtubeEmbed('https://example.com/watch?v=trnn_Xo-SyM'), null);
 });
+
+test('watchUrl links to the same video on youtube.com', () => {
+  assert.equal(youtubeEmbed('trnn_Xo-SyM')?.watchUrl, 'https://www.youtube.com/watch?v=trnn_Xo-SyM');
+  assert.equal(
+    youtubeEmbed('https://youtu.be/E6SrQadACCc?t=90&si=x')?.watchUrl,
+    'https://www.youtube.com/watch?v=E6SrQadACCc&t=90s',
+  );
+  assert.equal(
+    youtubeEmbed('https://www.youtube.com/playlist?list=PLabcdefghijk123456')?.watchUrl,
+    'https://www.youtube.com/playlist?list=PLabcdefghijk123456',
+  );
+});
