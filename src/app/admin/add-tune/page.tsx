@@ -26,6 +26,32 @@ function currentFile(path: string | null | undefined): CurrentTuneFile | null {
   return name ? { name, href: path } : null;
 }
 
+const emptyDetails = {
+  title: '',
+  type: '',
+  key: '',
+  composer: '',
+  difficulty: '',
+  description: '',
+  tags: '',
+};
+
+function detailsFromTune(tune: Tune | undefined) {
+  if (!tune) return emptyDetails;
+  return {
+    title: tune.title ?? '',
+    type: tune.type ?? '',
+    key: tune.key ?? '',
+    composer: tune.composer ?? '',
+    difficulty: tune.difficulty ?? '',
+    description: tune.description ?? '',
+    tags: (tune.tags ?? []).join(', '),
+  };
+}
+
+const inputClass =
+  'w-full rounded-lg border border-gray-300 px-4 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-amber-500';
+
 const emptyForm = {
   title: '',
   type: '',
@@ -46,6 +72,9 @@ export default function AddTunePage() {
   const [message, setMessage] = useState({ type: '', text: '' });
   const [tunes, setTunes] = useState<Tune[]>([]);
   const [editId, setEditId] = useState('');
+  const [editDetails, setEditDetails] = useState(emptyDetails);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [editTips, setEditTips] = useState('');
   const [editYoutube, setEditYoutube] = useState('');
   const [editScore, setEditScore] = useState<File | null>(null);
@@ -141,6 +170,10 @@ export default function AddTunePage() {
       setEditMessage({ type: 'error', text: 'Choose a tune to edit.' });
       return;
     }
+    if (!editDetails.title.trim()) {
+      setEditMessage({ type: 'error', text: 'Enter a title.' });
+      return;
+    }
     const tipsError = practiceTipsError(editTips.trim());
     if (tipsError) {
       setEditMessage({ type: 'error', text: tipsError });
@@ -169,6 +202,7 @@ export default function AddTunePage() {
     setEditSaving(true);
     try {
       const body = new FormData();
+      for (const [field, value] of Object.entries(editDetails)) body.append(field, value);
       body.append('practiceTips', editTips);
       body.append('youtubeId', nextYoutube);
       if (editScore) body.append('score', editScore);
@@ -186,6 +220,7 @@ export default function AddTunePage() {
           tune.id === editId
             ? {
                 ...tune,
+                ...(responseData.tune ?? {}),
                 practiceTips: editTips.trim(),
                 youtubeId: nextYoutube,
                 museScorePath: responseData.tune?.museScorePath || undefined,
@@ -198,12 +233,59 @@ export default function AddTunePage() {
       setEditPdf(null);
       setRemoveScore(false);
       setRemovePdf(false);
+      if (responseData.tune) setEditDetails(detailsFromTune(responseData.tune as Tune));
       setEditMessage({ type: 'success', text: 'Tune updated.' });
     } catch (error) {
       setEditMessage({ type: 'error', text: `An error occurred: ${error instanceof Error ? error.message : String(error)}` });
     } finally {
       setEditSaving(false);
     }
+  };
+
+  const handleDelete = async () => {
+    if (!editId) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setDeleting(true);
+    setEditMessage({ type: '', text: '' });
+    try {
+      const response = await fetch(`/api/admin/tunes/${editId}`, { method: 'DELETE' });
+      const responseData = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setEditMessage({ type: 'error', text: responseData.message || 'Failed to delete tune' });
+        return;
+      }
+      const title = editDetails.title || 'The tune';
+      setTunes((current) => current.filter((tune) => tune.id !== editId));
+      selectTune('');
+      setEditMessage({ type: 'success', text: `${title} was deleted.` });
+    } catch (error) {
+      setEditMessage({ type: 'error', text: `An error occurred: ${error instanceof Error ? error.message : String(error)}` });
+    } finally {
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
+
+  function selectTune(nextId: string) {
+    const selected = tunes.find((tune) => tune.id === nextId);
+    setEditId(nextId);
+    setEditDetails(detailsFromTune(selected));
+    setEditTips(selected?.practiceTips ?? '');
+    setEditYoutube(selected?.youtubeId ?? '');
+    setEditScore(null);
+    setEditPdf(null);
+    setRemoveScore(false);
+    setRemovePdf(false);
+    setConfirmDelete(false);
+    setEditMessage({ type: '', text: '' });
+  }
+
+  const updateDetail = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value } = event.target;
+    setEditDetails((prev) => ({ ...prev, [name]: value }));
   };
 
   const selectedTune = tunes.find((tune) => tune.id === editId);
@@ -402,7 +484,7 @@ export default function AddTunePage() {
           <div className="rounded-xl bg-white p-8 shadow-lg">
             <h2 className="mb-2 text-2xl font-bold text-gray-900">Edit a tune</h2>
             <p className="mb-6 text-sm text-gray-600">
-              Change the video, practice tips, or sheet music files. Saving updates the live tune library.
+              Change any detail, the video, practice tips, or sheet music files. Saving updates the live tune library.
             </p>
             <form onSubmit={handleEdit} className="space-y-6">
               <div>
@@ -412,18 +494,7 @@ export default function AddTunePage() {
                 <select
                   id="edit-tune"
                   value={editId}
-                  onChange={(event) => {
-                    const nextId = event.target.value;
-                    const selected = tunes.find((tune) => tune.id === nextId);
-                    setEditId(nextId);
-                    setEditTips(selected?.practiceTips ?? '');
-                    setEditYoutube(selected?.youtubeId ?? '');
-                    setEditScore(null);
-                    setEditPdf(null);
-                    setRemoveScore(false);
-                    setRemovePdf(false);
-                    setEditMessage({ type: '', text: '' });
-                  }}
+                  onChange={(event) => selectTune(event.target.value)}
                   className="w-full rounded-lg border border-gray-300 px-4 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-amber-500"
                 >
                   <option value="">Choose a tune</option>
@@ -434,6 +505,50 @@ export default function AddTunePage() {
                   ))}
                 </select>
               </div>
+              {editId ? (
+                <>
+                  <div>
+                    <label htmlFor="edit-title" className="mb-2 block text-sm font-medium text-gray-700">
+                      Title *
+                    </label>
+                    <input id="edit-title" name="title" type="text" value={editDetails.title} onChange={updateDetail} className={inputClass} required />
+                    <p className="mt-2 text-sm text-gray-600">The tune&apos;s web address stays the same, so links you have shared keep working.</p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="edit-type" className="mb-2 block text-sm font-medium text-gray-700">Type</label>
+                      <input id="edit-type" name="type" type="text" value={editDetails.type} onChange={updateDetail} placeholder="e.g., Waltz, Jig, Scale" className={inputClass} />
+                    </div>
+                    <div>
+                      <label htmlFor="edit-key" className="mb-2 block text-sm font-medium text-gray-700">Key</label>
+                      <input id="edit-key" name="key" type="text" value={editDetails.key} onChange={updateDetail} placeholder="e.g., G Major, D Minor" className={inputClass} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="edit-composer" className="mb-2 block text-sm font-medium text-gray-700">Composer</label>
+                      <input id="edit-composer" name="composer" type="text" value={editDetails.composer} onChange={updateDetail} placeholder="e.g., Traditional, Jay Ungar" className={inputClass} />
+                    </div>
+                    <div>
+                      <label htmlFor="edit-difficulty" className="mb-2 block text-sm font-medium text-gray-700">Difficulty</label>
+                      <select id="edit-difficulty" name="difficulty" value={editDetails.difficulty} onChange={updateDetail} className={inputClass}>
+                        <option value="">Not set</option>
+                        <option value="Beginner">Beginner</option>
+                        <option value="Intermediate">Intermediate</option>
+                        <option value="Advanced">Advanced</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="edit-description" className="mb-2 block text-sm font-medium text-gray-700">Description</label>
+                    <textarea id="edit-description" name="description" value={editDetails.description} onChange={updateDetail} rows={3} className={inputClass} />
+                  </div>
+                  <div>
+                    <label htmlFor="edit-tags" className="mb-2 block text-sm font-medium text-gray-700">Tags (comma-separated)</label>
+                    <input id="edit-tags" name="tags" type="text" value={editDetails.tags} onChange={updateDetail} placeholder="e.g., irish, jig, traditional" className={inputClass} />
+                  </div>
+                </>
+              ) : null}
               <div>
                 <label htmlFor="edit-youtube" className="mb-2 block text-sm font-medium text-gray-700">
                   YouTube link or video ID
@@ -496,9 +611,28 @@ export default function AddTunePage() {
                   {editMessage.text}
                 </div>
               ) : null}
-              <AdminButton type="submit" disabled={editSaving || !editId} className="w-full">
+              <AdminButton type="submit" disabled={editSaving || deleting || !editId} className="w-full">
                 {editSaving ? 'Saving...' : 'Save tune'}
               </AdminButton>
+              {editId ? (
+                <div className="flex flex-col gap-2 border-t border-gray-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-gray-600">
+                    {confirmDelete
+                      ? `Delete ${editDetails.title || 'this tune'} for good? Its sheet music files are deleted too.`
+                      : 'Remove this tune from the library.'}
+                  </p>
+                  <div className="flex gap-2">
+                    {confirmDelete ? (
+                      <AdminButton variant="secondary" size="sm" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                        Cancel
+                      </AdminButton>
+                    ) : null}
+                    <AdminButton variant="danger" size="sm" onClick={() => void handleDelete()} disabled={deleting || editSaving}>
+                      {deleting ? 'Deleting...' : confirmDelete ? 'Yes, delete it' : 'Delete tune'}
+                    </AdminButton>
+                  </div>
+                </div>
+              ) : null}
             </form>
           </div>
         </div>

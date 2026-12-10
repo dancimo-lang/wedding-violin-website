@@ -44,11 +44,16 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
   try {
     const { id } = await params;
     const tunesData = await loadTunesDocument();
+    const removed = tunesData.tunes.find((tune) => tune.id === id);
+    if (!removed) {
+      return NextResponse.json({ message: 'That tune could not be found.' }, { status: 404 });
+    }
     const updated = {
       ...tunesData,
       tunes: tunesData.tunes.filter((tune) => tune.id !== id),
     };
     await saveTunesDocument(updated);
+    await deleteOldUploads([removed.museScorePath, removed.sheetMusicPath]);
     return NextResponse.json({ message: 'Tune deleted successfully', id }, { status: 200 });
   } catch (error) {
     console.error('Error deleting tune:', error);
@@ -76,6 +81,30 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const practiceTips = cleanPracticeTips(String(formData.get('practiceTips') ?? ''));
     const tipsError = practiceTipsError(practiceTips);
     if (tipsError) return NextResponse.json({ message: tipsError }, { status: 400 });
+
+    const textField = (name: string) => (formData.has(name) ? String(formData.get(name) ?? '').trim() : null);
+    const title = textField('title');
+    if (title !== null && !title) {
+      return NextResponse.json({ message: 'Enter a title.' }, { status: 400 });
+    }
+    const details: Record<string, string> = {};
+    for (const name of ['title', 'type', 'key', 'composer', 'difficulty', 'description']) {
+      const value = textField(name);
+      if (value === null) continue;
+      if (value.length > 2000) {
+        return NextResponse.json({ message: `${name[0].toUpperCase()}${name.slice(1)} is too long.` }, { status: 400 });
+      }
+      details[name] = value;
+    }
+    const tagsText = textField('tags');
+    const tags =
+      tagsText === null
+        ? null
+        : tagsText
+            .split(',')
+            .map((tag) => tag.trim().toLowerCase())
+            .filter((tag) => tag.length > 0)
+            .slice(0, 30);
 
     const hasYoutube = formData.has('youtubeId');
     const youtubeId = String(formData.get('youtubeId') ?? '').trim();
@@ -105,6 +134,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const previous = tunesData.tunes[index];
     const next: Record<string, unknown> = { ...previous, id };
     const replaced: unknown[] = [];
+    // The id stays the same when the title changes, so shared tune links keep working.
+    Object.assign(next, details);
+    if (tags) next.tags = tags;
     if (practiceTips) next.practiceTips = practiceTips;
     else delete next.practiceTips;
     if (hasYoutube) next.youtubeId = youtubeId;
