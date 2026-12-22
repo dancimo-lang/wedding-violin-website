@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, Square } from 'lucide-react';
 import { goldButtonClass, outlineButtonClass } from '@/components/public-button';
+import { renderScoreToWidth, scoreTitle, type ScoreLayout } from '@/lib/sheet-player/layout';
 import {
   TEMPO_PERCENT_MAX,
   TEMPO_PERCENT_MIN,
@@ -24,45 +25,10 @@ type Props = {
   onUnavailable: () => void;
 };
 
-type ScoreLayout = {
-  Zoom: number;
-  EngravingRules: { RenderXMeasuresPerLineAkaSystem: number };
-  GraphicSheet?: { MusicPages: { MusicSystems: { GraphicalMeasures: unknown[] }[] }[] };
-  render: () => void;
-};
-
-const BARS_PER_LINE = 4;
-const SMALLEST_ZOOM = 0.5;
-
-function everyLineIsFull(osmd: ScoreLayout) {
-  const lines = osmd.GraphicSheet?.MusicPages.flatMap((page) => page.MusicSystems) ?? [];
-  return lines.slice(0, -1).every((line) => line.GraphicalMeasures.length === BARS_PER_LINE);
-}
-
-/**
- * Four bars per line when the column can hold them, shrinking the notes until
- * the fullest line fits. Phones keep automatic line breaks.
- */
-function renderScoreToWidth(osmd: ScoreLayout, width: number) {
-  if (width < 480) {
-    osmd.EngravingRules.RenderXMeasuresPerLineAkaSystem = 0;
-    osmd.Zoom = 1;
-    osmd.render();
-    return;
-  }
-  osmd.EngravingRules.RenderXMeasuresPerLineAkaSystem = BARS_PER_LINE;
-  let zoom = Math.max(SMALLEST_ZOOM, Math.min(1, width / 800));
-  for (;;) {
-    osmd.Zoom = zoom;
-    osmd.render();
-    if (zoom <= SMALLEST_ZOOM || everyLineIsFull(osmd)) return;
-    zoom = Math.max(SMALLEST_ZOOM, zoom - 0.05);
-  }
-}
-
 export default function InteractiveSheetPlayer({ scoreUrl, title, onUnavailable }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const onUnavailableRef = useRef(onUnavailable);
+  const titleRef = useRef(title);
   const stepsRef = useRef<ScoreStep[]>([]);
   const percentRef = useRef(100);
   const volumeRef = useRef(0.8);
@@ -99,6 +65,7 @@ export default function InteractiveSheetPlayer({ scoreUrl, title, onUnavailable 
 
   useEffect(() => {
     onUnavailableRef.current = onUnavailable;
+    titleRef.current = title;
   });
 
   useEffect(() => {
@@ -136,8 +103,7 @@ export default function InteractiveSheetPlayer({ scoreUrl, title, onUnavailable 
         const osmd = new OpenSheetMusicDisplay(host, {
           backend: 'svg',
           autoResize: false,
-          // The tune page already shows the title, and many exports say "Untitled score".
-          drawTitle: false,
+          drawTitle: true,
           drawSubtitle: false,
           drawComposer: false,
           drawLyricist: false,
@@ -149,11 +115,17 @@ export default function InteractiveSheetPlayer({ scoreUrl, title, onUnavailable 
           followCursor: false,
           cursorsOptions: [{ type: CursorType.Standard, color: '#c9a961', alpha: 0.85, follow: false }],
         });
+        // Page margins sized for paper would take space the notes need here.
+        osmd.EngravingRules.PageLeftMargin = 2;
+        osmd.EngravingRules.PageRightMargin = 2;
+        osmd.EngravingRules.PageTopMargin = 2;
+        osmd.EngravingRules.TitleTopDistance = 2;
         await osmd.load(content);
         if (cancelled) {
           osmd.clear();
           return;
         }
+        osmd.Sheet.TitleString = scoreTitle(osmd.Sheet.TitleString, titleRef.current);
         renderScoreToWidth(osmd, host.clientWidth);
         osmd.cursor.show();
         const steps: ScoreStep[] = [];
@@ -388,86 +360,87 @@ export default function InteractiveSheetPlayer({ scoreUrl, title, onUnavailable 
   const bpm = playbackBpm(writtenBpm, percent);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={goldButtonClass} onClick={() => void startPlayback()} disabled={status === 'loading'}>
-            {status === 'playing' ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
-            {status === 'playing' ? 'Pause' : 'Play'}
-          </button>
-          <button type="button" className={outlineButtonClass} onClick={() => stopPlayback(true)} disabled={status === 'loading'}>
-            <Square className="h-4 w-4" aria-hidden />
-            Stop
-          </button>
-        </div>
-        <label className="block text-sm font-medium text-ink">
-          Tempo {bpm} BPM
-          <span className="mt-0.5 block font-normal text-ink-soft">{percent}% of the written tempo</span>
-          <input
-            type="range"
-            min={TEMPO_PERCENT_MIN}
-            max={TEMPO_PERCENT_MAX}
-            value={percent}
-            onChange={(event) => setPercent(Number(event.target.value))}
-            aria-valuemin={TEMPO_PERCENT_MIN}
-            aria-valuemax={TEMPO_PERCENT_MAX}
-            aria-valuenow={percent}
-            aria-label="Tempo"
-            className="mt-2 h-8 w-full accent-gold"
-          />
-        </label>
-        <label className="block text-sm font-medium text-ink">
-          Volume
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={volume}
-            onChange={(event) => setVolume(Number(event.target.value))}
-            aria-label="Volume"
-            className="mt-2 h-8 w-full accent-gold"
-          />
-        </label>
-        <div className="flex flex-wrap items-end gap-3">
+    <div className="flex min-h-0 flex-col gap-3">
+      <div className="flex shrink-0 flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex gap-2">
+            <button type="button" className={goldButtonClass} onClick={() => void startPlayback()} disabled={status === 'loading'}>
+              {status === 'playing' ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
+              {status === 'playing' ? 'Pause' : 'Play'}
+            </button>
+            <button type="button" className={outlineButtonClass} onClick={() => stopPlayback(true)} disabled={status === 'loading'}>
+              <Square className="h-4 w-4" aria-hidden />
+              Stop
+            </button>
+          </div>
           <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-ink">
             <input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} />
-          Loop
-        </label>
-        <p className="text-sm text-ink-soft" aria-live="polite">
-          Measure {nowMeasure} of {measureCount}
-        </p>
-          {loop && measureCount > 1 ? (
-            <>
-              <label className="text-sm text-ink">
-                From measure
-                <input
-                  type="number"
-                  min={1}
-                  max={measureCount}
-                  value={loopFrom}
-                  onChange={(event) => setLoopFrom(Number(event.target.value))}
-                  className="ml-2 w-16 rounded-lg border border-cream-line bg-cream px-2 py-1 text-ink"
-                />
-              </label>
-              <label className="text-sm text-ink">
-                To measure
-                <input
-                  type="number"
-                  min={1}
-                  max={measureCount}
-                  value={loopTo}
-                  onChange={(event) => setLoopTo(Number(event.target.value))}
-                  className="ml-2 w-16 rounded-lg border border-cream-line bg-cream px-2 py-1 text-ink"
-                />
-              </label>
-            </>
-          ) : null}
+            Loop
+          </label>
+          <p className="text-sm text-ink-soft" aria-live="polite">
+            Measure {nowMeasure} of {measureCount}
+          </p>
+        </div>
+        {loop && measureCount > 1 ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-sm text-ink">
+              From measure
+              <input
+                type="number"
+                min={1}
+                max={measureCount}
+                value={loopFrom}
+                onChange={(event) => setLoopFrom(Number(event.target.value))}
+                className="ml-2 w-16 rounded-lg border border-cream-line bg-cream px-2 py-1 text-ink"
+              />
+            </label>
+            <label className="text-sm text-ink">
+              To measure
+              <input
+                type="number"
+                min={1}
+                max={measureCount}
+                value={loopTo}
+                onChange={(event) => setLoopTo(Number(event.target.value))}
+                className="ml-2 w-16 rounded-lg border border-cream-line bg-cream px-2 py-1 text-ink"
+              />
+            </label>
+          </div>
+        ) : null}
+        <div className="grid grid-cols-2 gap-4">
+          <label className="block text-sm font-medium text-ink">
+            Tempo {bpm} BPM <span className="font-normal text-ink-soft">({percent}%)</span>
+            <input
+              type="range"
+              min={TEMPO_PERCENT_MIN}
+              max={TEMPO_PERCENT_MAX}
+              value={percent}
+              onChange={(event) => setPercent(Number(event.target.value))}
+              aria-valuemin={TEMPO_PERCENT_MIN}
+              aria-valuemax={TEMPO_PERCENT_MAX}
+              aria-valuenow={percent}
+              aria-label="Tempo"
+              className="block h-8 w-full accent-gold"
+            />
+          </label>
+          <label className="block text-sm font-medium text-ink">
+            Volume
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={volume}
+              onChange={(event) => setVolume(Number(event.target.value))}
+              aria-label="Volume"
+              className="block h-8 w-full accent-gold"
+            />
+          </label>
         </div>
         {message ? <p className="text-sm text-ink-body">{message}</p> : null}
       </div>
       <div
         ref={hostRef}
-        className="relative max-h-[70vh] min-h-40 w-full overflow-auto overscroll-contain bg-white"
+        className="relative max-h-[70vh] min-h-40 w-full overflow-auto overscroll-contain bg-white [scrollbar-gutter:stable] lg:max-h-none lg:flex-1"
         aria-label={`${title} interactive score`}
       />
       {status === 'loading' ? <p className="text-center text-ink-body">Loading score…</p> : null}
